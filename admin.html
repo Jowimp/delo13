@@ -41,39 +41,31 @@
   function panel() {
     var rows = Q.stages.map(function (s) {
       return '<tr><td>' + s.id + '</td><td>' + s.title + '<br><small style="color:#7d6b52">' + s.address + '</small></td>' +
-        '<td><code>' + s.answers.join(' / ') + '</code>' +
-        (s.alsoAccept ? '<br><small style="color:#7d6b52">запасные: ' + s.alsoAccept.join(', ') + '</small>' : '') +
-        '</td><td>' + (s.crossedOut || []).join(', ') + '</td><td>' + s.spirit + '</td>' +
-        '<td><code>' + s.cipher.text + '</code></td></tr>';
+        '<td><code>' + s.answers.join(' / ') + '</code></td>' +
+        '<td><code>' + s.nextAnswers.join(' / ') + '</code></td>' +
+        '<td>' + (s.crossedOut || []).join(', ') + '</td>' +
+        '<td><code>' + s.cipher + '</code></td></tr>';
     }).join('');
 
     var people = Q.participants.map(function (p) {
       return '<tr><td><code>' + p.code + '</code></td><td>' + p.name + '</td><td>' + (p.rank || '') + '</td></tr>';
     }).join('');
 
-    var visits = [];
-    try { visits = JSON.parse(localStorage.getItem('delo13:visits') || '[]'); } catch (e) {}
-
     app.innerHTML =
       '<div class="screen">' +
         '<div class="paper">' +
           '<p class="kicker">служебный доступ · не индексируется</p>' +
           '<h1 class="display">АРХИВ ДЕЛА №13</h1>' +
-          '<p class="tiny">Код активации папки: <code>' + Q.activationCode + '</code> · Год храма: <code>' + Q.churchYear + '</code> ' +
-          '<span style="color:#7d6b52">(правится в config.js → churchYear)</span></p>' +
+          '<p class="tiny">Код активации папки: <code>' + Q.activationCode.join(' / ') + '</code></p>' +
 
           '<p class="kicker" style="margin-top:26px">участники</p>' +
           '<table class="admin-table"><tr><th>значок</th><th>имя</th><th>роль</th></tr>' + people + '</table>' +
 
           '<p class="kicker" style="margin-top:26px">точки и ответы</p>' +
-          '<table class="admin-table"><tr><th>#</th><th>точка</th><th>ответ</th><th>вычёркивает</th><th>дух</th><th>шифр</th></tr>' + rows + '</table>' +
+          '<table class="admin-table"><tr><th>#</th><th>точка</th><th>ответ</th><th>след. пункт</th><th>вычёркивает</th><th>шифр</th></tr>' + rows + '</table>' +
 
           '<p class="kicker" style="margin-top:26px">финал</p>' +
           '<p class="tiny">Ответ: <code>' + Q.finale.answers.join(' / ') + '</code></p>' +
-
-          '<p class="kicker" style="margin-top:26px">на этом устройстве</p>' +
-          '<p class="tiny">Заходов зафиксировано: ' + visits.length + '</p>' +
-          '<p class="tiny" style="color:#7d6b52">Прогресс игроков хранится только в их браузере (localStorage) — сервера нет.</p>' +
 
           '<div style="margin-top:26px;display:flex;gap:10px;flex-wrap:wrap">' +
             '<a class="btn ghost" href="index.html">на сайт</a>' +

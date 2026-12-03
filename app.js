@@ -289,7 +289,6 @@
           '</form>' +
           '<p class="err" id="act-err" style="min-height:1.2em;"></p>' +
           '<p class="tiny" style="margin-top:20px;">Подсказка - ответ на вопрос в папке номер 13</p>' +
-          '<p class="tiny">(Ответ будет - 6, шесть)</p>' +
         '</div>';
     } else {
       actionBlock =

@@ -216,7 +216,6 @@
     var hash = location.hash.replace(/^#/, '') || '/';
     
     if (!state.code) return renderGate();
-    if (!state.p.started) return renderActivate();
     if (state.p.finished) return renderClosed();
     if (!state.p.introRead && hash !== '/case') { location.hash = '/case'; return; }
 
@@ -270,52 +269,35 @@
       Store.setSession({ code: p.code, name: p.name });
       Sound.pop();
       Music.start();
-      go(state.p.started ? '/' : '/activate');
-    });
-  }
-
-  /* ==================== 2. код печати ==================== */
-  function renderActivate() {
-    app.innerHTML =
-      '<div class="screen center-screen"><div class="paper narrow center">' +
-        '<div class="seal" id="seal">№13</div>' +
-        '<p class="doc-mark" style="border:none; padding:0; margin-bottom:20px;">АРХИВ СЫСКНЫХ ДЕЛ. ЭЛЕКТРОННАЯ ВЕРСИЯ. ПАПКА №13</p>' +
-        '<p class="lead" style="text-align:left;">Папка, которую трижды убирали с полки, и трижды находили там же. Работники архива просят не передавать её в руки лиц, не связанных со следствием. Передали её вам - значит, вы связаны.</p>' +
-        '<p class="lead" style="text-align:left; margin-bottom: 25px;">Вы держите жуткое дело…Архив открыт. Первая улика ждёт вас в переулке, где иски не заканчиваются со смертью истца.</p>' +
-        '<form id="act-form" class="ans-form">' +
-          '<input id="act-code" class="input big" autocomplete="off" placeholder="ОТКРЫТЬ ДЕЛО">' +
-          '<button class="btn" type="submit">СНЯТЬ ПЕЧАТЬ</button>' +
-        '</form>' +
-        '<p class="err" id="act-err"></p>' +
-        '<p class="tiny" style="margin-top:20px;">Подсказка - ответ на вопрос в папке номер 13</p>' +
-        '<p class="tiny">(Ответ будет - 6, шесть)</p>' +
-        '<p class="tiny" style="margin-top:25px; opacity:0.6;">Детектив: ' + esc(state.name) + '</p>' +
-      '</div></div>';
-
-    bindSeal(app.querySelector('#seal'));
-
-    app.querySelector('#act-form').addEventListener('submit', function (e) {
-      e.preventDefault();
-      var input = app.querySelector('#act-code');
-      var err = app.querySelector('#act-err');
-      var val = norm(input.value);
-      var isOk = Q.activationCode.some(c => norm(c) === val);
-
-      if (!isOk) {
-        Sound.glitch();
-        input.classList.remove('glitching'); void input.offsetWidth; input.classList.add('glitching');
-        err.textContent = 'ЗАПИСЬ НЕ НАЙДЕНА В АРХИВЕ. Проверьте написание.';
-        return;
-      }
-      Sound.stamp();
-      Music.start();
-      state.p.started = true; Store.save();
+      
+      // Сразу переводим на экран "Материалы дела"
       go('/case');
     });
   }
 
-  /* ==================== 3. материалы дела ==================== */
+  /* ==================== 2. материалы дела (с активацией) ==================== */
   function renderCase() {
+    var isStarted = state.p.started;
+    var actionBlock = '';
+
+    if (!isStarted) {
+      actionBlock =
+        '<div style="margin-top:30px; text-align:center">' +
+          '<form id="act-form" class="ans-form">' +
+            '<input id="act-code" class="input big" autocomplete="off" placeholder="ОТКРЫТЬ ДЕЛО">' +
+            '<button class="btn" type="submit">СНЯТЬ ПЕЧАТЬ</button>' +
+          '</form>' +
+          '<p class="err" id="act-err" style="min-height:1.2em;"></p>' +
+          '<p class="tiny" style="margin-top:20px;">Подсказка - ответ на вопрос в папке номер 13</p>' +
+          '<p class="tiny">(Ответ будет - 6, шесть)</p>' +
+        '</div>';
+    } else {
+      actionBlock =
+        '<div style="margin-top:30px; text-align:center">' +
+          '<button class="btn" id="start-btn">ПРОДОЛЖИТЬ СЛЕДСТВИЕ</button>' +
+        '</div>';
+    }
+
     app.innerHTML =
       '<div class="screen">' + topbar() +
         '<div class="paper">' +
@@ -323,20 +305,42 @@
           '<h1 class="display">ДЕЛО №13</h1>' +
           Q.caseIntro +
           suspectsBlock() +
-          '<div style="margin-top:26px;text-align:center">' +
-            '<button class="btn" id="start-btn">К ПЕРВОЙ ТОЧКЕ</button>' +
-          '</div>' +
+          actionBlock +
         '</div>' +
       '</div>';
 
     bindTopbar();
 
-    app.querySelector('#start-btn').addEventListener('click', function () {
-      Sound.key();
-      if (!state.p.introRead) { state.p.introRead = true; Store.save(); }
-      var nx = nextStage();
-      go(nx ? '/stage/' + nx : '/finale');
-    });
+    if (!isStarted) {
+      app.querySelector('#act-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var input = app.querySelector('#act-code');
+        var err = app.querySelector('#act-err');
+        var val = norm(input.value);
+        var isOk = Q.activationCode.some(c => norm(c) === val);
+
+        if (!isOk) {
+          Sound.glitch();
+          input.classList.remove('glitching'); void input.offsetWidth; input.classList.add('glitching');
+          err.textContent = 'ЗАПИСЬ НЕ НАЙДЕНА В АРХИВЕ. Проверьте написание.';
+          return;
+        }
+        Sound.stamp();
+        Music.start();
+        state.p.started = true; Store.save();
+        
+        // Перерисовываем экран, чтобы вместо поля ввода появилась кнопка продолжения
+        renderCase();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    } else {
+      app.querySelector('#start-btn').addEventListener('click', function () {
+        Sound.key();
+        if (!state.p.introRead) { state.p.introRead = true; Store.save(); }
+        var nx = nextStage();
+        go(nx ? '/stage/' + nx : '/finale');
+      });
+    }
   }
 
   function suspectsBlock() {
@@ -362,7 +366,7 @@
     return { has: function (id) { return !!set[id]; } };
   }
 
-  /* ==================== 4. этап ==================== */
+  /* ==================== 3. этап ==================== */
   function renderStage(n) {
     var stage = Q.stages.filter(s => s.id === n)[0];
     if (!stage) { go('/'); return; }
@@ -505,7 +509,7 @@
     });
   }
 
-  /* ==================== 5. финал ==================== */
+  /* ==================== 4. финал ==================== */
   function renderFinale() {
     app.innerHTML =
       '<div class="screen">' + topbar() +
@@ -590,7 +594,7 @@
     });
   }
 
-  /* ==================== 6. закрыто ==================== */
+  /* ==================== 5. закрыто ==================== */
   function renderClosed() {
     app.innerHTML =
       '<div class="screen center-screen"><div class="paper narrow center">' +

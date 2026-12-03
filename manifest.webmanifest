@@ -1,0 +1,15 @@
+{
+  "name": "ДЕЛО №13",
+  "short_name": "Дело 13",
+  "description": "Архив сыскного дела №13. Доступ по номеру значка.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#17120d",
+  "theme_color": "#17120d",
+  "lang": "ru",
+  "icons": [
+    { "src": "assets/img/spirit-decembrist.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

@@ -108,7 +108,7 @@
         gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 4);
         osc.connect(gain).connect(ac.destination);
         osc.start(); osc.stop(ac.currentTime + 4.1);
-        setTimeout(playNote, Math.random() * 4000 + 3000);
+        setTimeout(playNote, Math.random() * 5000 + 3000);
       }
       function playCreak() {
         if (!self.playing) return;
@@ -166,7 +166,8 @@
 
   function formatVerdict(text) {
     return esc(text).replace(/УЛИКА\.?([^.;\n]+)/g, '<span class="stamp-out">УЛИКА.$1</span>')
-                    .replace(/УЛИКА ВНЕСЕНА\.?([^.;\n]+)/g, '<span class="stamp-out">УЛИКА ВНЕСЕНА.$1</span>');
+                    .replace(/УЛИКА ВНЕСЕНА\.?([^.;\n]+)/g, '<span class="stamp-out">УЛИКА ВНЕСЕНА.$1</span>')
+                    .replace(/ВЫЧЕРКНУТ\.?([^.;\n]+)/g, '<span class="stamp-out">ВЫЧЕРКНУТ: $1</span>');
   }
 
   function nextStage() {
@@ -189,9 +190,9 @@
     return '<div class="topbar">' +
       '<span class="seal-mini" id="seal-top">№13</span>' +
       '<span class="badge">' + Q.headerTitle + '</span>' +
-      '<span style="margin-left:auto">ПАПКА №13</span>' +
-      '<a class="link" href="#/case" style="margin-left:20px">МАТЕРИАЛЫ ДЕЛА</a>' +
-      '<a class="link" href="#" id="logout-btn" style="margin-left:10px">СМЕНИТЬ ДЕТЕКТИВА</a>' +
+      '<span style="margin-left:auto; margin-right: 15px;">ПАПКА №13</span>' +
+      '<a class="link" href="#/case" style="margin-right:15px">МАТЕРИАЛЫ ДЕЛА</a>' +
+      '<a class="link logout-btn" href="#" id="logout-btn">СМЕНИТЬ ДЕТЕКТИВА</a>' +
     '</div>';
   }
 
@@ -437,7 +438,11 @@
     if (!box) return;
     var used = state.p.hints[stage.id] || 0;
     var html = '<p class="kicker">ПОДСКАЗКИ СЛЕДСТВИЯ</p><div class="hint-btns">';
-    [1, 2, 3].forEach(i => { html += '<button class="hint-btn" data-i="' + i + '"' + (i <= used ? ' disabled' : '') + '>' + roman(i) + '</button>'; });
+    [1, 2, 3].forEach(i => { 
+      if (stage.hints.length >= i) {
+        html += '<button class="hint-btn" data-i="' + i + '"' + (i <= used ? ' disabled' : '') + '>ПОКАЗАТЬ ПОДСКАЗКУ ' + roman(i) + '</button>'; 
+      }
+    });
     html += '</div><div class="hint-list">';
     stage.hints.slice(0, used).forEach((t, i) => { html += '<p class="hint"><b>' + roman(i + 1) + '.</b> ' + esc(t) + '</p>'; });
     html += '</div>';
@@ -536,14 +541,18 @@
     app.innerHTML =
       '<div class="screen ending-screen">' +
         '<pre class="ending" id="ending"></pre>' +
-        '<button class="btn ghost" id="skip-ending">пропустить</button>' +
+        '<button class="btn ghost" id="skip-ending">пропустить печать</button>' +
       '</div>';
 
     var node = app.querySelector('#ending');
-    app.querySelector('#skip-ending').addEventListener('click', function () { skipAll = true; });
-    node.addEventListener('click', function () { skipAll = true; });
+    
+    // Убираем клик по тексту, чтобы случайно не пропустить
+    app.querySelector('#skip-ending').addEventListener('click', function () { 
+      skipAll = true; 
+      this.remove(); 
+    });
 
-    typeInto(node, Q.finale.text, 20, function () { return skipAll; }).then(function () {
+    typeInto(node, Q.finale.text, 40, function () { return skipAll; }).then(function () {
       var skipBtn = app.querySelector('#skip-ending');
       if (skipBtn) skipBtn.remove();
 
@@ -561,7 +570,9 @@
       restart.style.marginTop = '40px';
       restart.textContent = 'НАЧАТЬ ЗАНОВО';
       restart.onclick = function() {
-        state.p = def(); Store.save(); go('/case'); route();
+        if(confirm('Начать заново?')) {
+          state.p = def(); Store.save(); go('/case'); route();
+        }
       };
       app.querySelector('.ending-screen').appendChild(restart);
     });

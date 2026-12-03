@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">
+<rect width="800" height="450" fill="#17120d"/>
+<path d="M100 200 Q200 150 300 200 T500 200 T700 200" stroke="#c08a3e" stroke-width="4" fill="none" opacity=".5"/>
+<path d="M100 250 Q200 200 300 250 T500 250 T700 250" stroke="#f0c273" stroke-width="3" fill="none" opacity=".4"/>
+<path d="M100 300 Q200 250 300 300 T500 300 T700 300" stroke="#c08a3e" stroke-width="2" fill="none" opacity=".3"/>
+<circle cx="400" cy="250" r="10" fill="#f0c273" opacity=".6"/>
+</svg>

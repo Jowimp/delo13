@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">
+<rect width="800" height="450" fill="#17120d"/>
+<path d="M300 300 Q400 200 500 300 Q550 350 450 350 Q400 350 300 300" fill="#c08a3e" opacity=".3"/>
+<path d="M300 300 Q250 250 280 220 Q320 250 300 300" fill="#c08a3e" opacity=".3"/>
+<circle cx="330" cy="270" r="10" fill="#f0c273" opacity=".6"/>
+<path d="M600 150 L650 250 L550 250 Z" fill="none" stroke="#c08a3e" stroke-width="2" opacity=".4"/>
+<line x1="600" y1="150" x2="600" y2="300" stroke="#c08a3e" stroke-width="2" opacity=".4"/>
+<circle cx="600" cy="300" r="30" fill="none" stroke="#c08a3e" stroke-width="2" opacity=".4"/>
+</svg>

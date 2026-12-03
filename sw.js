@@ -1,11 +1,11 @@
-const VERSION = 'delo13-v1';
+const VERSION = 'delo13-v2'; // Подняли версию, чтобы браузеры сбросили старый кэш
 const ASSETS = [
   './', './index.html', './styles.css', './app.js', './config.js',
   './manifest.webmanifest',
-  './assets/img/loc-start.svg', './assets/img/loc-karpushenko.svg',
-  './assets/img/loc-kroliki.svg', './assets/img/loc-hram.svg',
-  './assets/img/loc-marata.svg', './assets/img/loc-kirova.svg',
-  './assets/img/loc-rechnik.svg', './assets/img/loc-naberezhnaya.svg',
+  './assets/img/loc-karpushenko.jpg', './assets/img/loc-kroliki.jpg',
+  './assets/img/loc-hram.jpg', './assets/img/loc-marata.jpg',
+  './assets/img/loc-kirova.jpg', './assets/img/loc-rechnik.jpg',
+  './assets/img/loc-naberezhnaya.jpg',
   './assets/img/spirit-zodchiy.svg', './assets/img/spirit-kupets.svg',
   './assets/img/spirit-postrel.svg', './assets/img/spirit-hius.svg',
   './assets/img/spirit-angara.svg', './assets/img/spirit-altyn.svg',

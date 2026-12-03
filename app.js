@@ -156,7 +156,7 @@
       function tick() {
         if (shouldSkip && shouldSkip()) { node.textContent = text; resolveP(); return; }
         i++; node.textContent = text.slice(0, i);
-        if (i % 7 === 0) Sound.type();
+        if (i % 5 === 0) Sound.type();
         if (i < text.length) setTimeout(tick, speed || 12);
         else resolveP();
       }
@@ -287,8 +287,9 @@
           '<button class="btn" type="submit">СНЯТЬ ПЕЧАТЬ</button>' +
         '</form>' +
         '<p class="err" id="act-err"></p>' +
-        '<p class="tiny">Подсказка: ответ на вопрос в папке номер 13 (Ответ будет - 6, шесть)</p>' +
-        '<p class="tiny">Детектив: ' + esc(state.name) + '</p>' +
+        '<p class="tiny">Подсказка: ответ на вопрос в папке номер 13</p>' +
+        '<p class="tiny">(Ответ будет - 6, шесть)</p>' +
+        '<p class="tiny" style="margin-top:15px;">Детектив: ' + esc(state.name) + '</p>' +
       '</div></div>';
 
     bindSeal(app.querySelector('#seal'));
@@ -303,10 +304,11 @@
       if (!isOk) {
         Sound.glitch();
         input.classList.remove('glitching'); void input.offsetWidth; input.classList.add('glitching');
-        err.textContent = 'Печать не подошла.';
+        err.textContent = 'ЗАПИСЬ НЕ НАЙДЕНА В АРХИВЕ. Проверьте написание.';
         return;
       }
       Sound.stamp();
+      Music.start();
       state.p.started = true; Store.save();
       go('/case');
     });
@@ -470,7 +472,7 @@
         '<input id="next-ans" class="input" autocomplete="off" placeholder="ответ">' +
         '<button class="btn" type="submit">СЛЕДУЮЩИЙ ПУНКТ</button>' +
       '</form>' +
-      '<button class="btn ghost" id="show-cipher" style="margin-top:10px">ПОКАЗАТЬ ШИФР ЗАНОВО</button>';
+      '<button class="btn ghost" id="show-cipher" style="margin-top:10px">Показать шифр заново</button>';
 
     box.querySelector('#show-cipher').addEventListener('click', function() {
       var block = box.querySelector('#cipher-block');
@@ -541,18 +543,22 @@
     app.innerHTML =
       '<div class="screen ending-screen">' +
         '<pre class="ending" id="ending"></pre>' +
-        '<button class="btn ghost" id="skip-ending">пропустить печать</button>' +
+        '<button class="btn ghost" id="skip-ending" style="margin-top:20px; display:none;">пропустить печать</button>' +
       '</div>';
 
     var node = app.querySelector('#ending');
+    var skipBtn = app.querySelector('#skip-ending');
     
-    // Убираем клик по тексту, чтобы случайно не пропустить
-    app.querySelector('#skip-ending').addEventListener('click', function () { 
+    // Показываем кнопку пропуска только через 5 секунд после начала
+    setTimeout(() => { if(skipBtn) skipBtn.style.display = 'inline-block'; }, 5000);
+
+    skipBtn.addEventListener('click', function () { 
       skipAll = true; 
       this.remove(); 
     });
 
-    typeInto(node, Q.finale.text, 40, function () { return skipAll; }).then(function () {
+    // Печатаем медленно (60 мс на символ)
+    typeInto(node, Q.finale.text, 60, function () { return skipAll; }).then(function () {
       var skipBtn = app.querySelector('#skip-ending');
       if (skipBtn) skipBtn.remove();
 

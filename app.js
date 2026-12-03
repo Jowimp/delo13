@@ -11,30 +11,26 @@
   var skipAll = false;
 
   /* ==================== хранилище ==================== */
-  function def() { return { started: false, introRead: false, done: [], hints: {}, finished: false }; }
-
+  function def() { return { started: false, introRead: false, done: [], stageStep: {}, hints: {}, finished: false }; }
   var Store = {
     key: function (c) { return 'delo13:progress:' + c; },
     load: function (c) {
       try {
         var raw = localStorage.getItem(Store.key(c));
-        if (raw) return Object.assign(def(), JSON.parse(raw));
+        if (raw) {
+          var d = JSON.parse(raw);
+          if (!d.stageStep) d.stageStep = {};
+          return Object.assign(def(), d);
+        }
       } catch (e) {}
       return def();
     },
-    save: function () {
-      try { localStorage.setItem(Store.key(state.code), JSON.stringify(state.p)); } catch (e) {}
-    },
-    session: function () {
-      try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { return null; }
-    },
-    setSession: function (o) {
-      if (o) localStorage.setItem(SESSION_KEY, JSON.stringify(o));
-      else localStorage.removeItem(SESSION_KEY);
-    }
+    save: function () { try { localStorage.setItem(Store.key(state.code), JSON.stringify(state.p)); } catch (e) {} },
+    session: function () { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { return null; } },
+    setSession: function (o) { if (o) localStorage.setItem(SESSION_KEY, JSON.stringify(o)); else localStorage.removeItem(SESSION_KEY); }
   };
 
-  /* ==================== звук (синтез) ==================== */
+  /* ==================== звук и музыка ==================== */
   var Sound = {
     ctx: null,
     get on() { return localStorage.getItem(SOUND_KEY) !== 'off'; },
@@ -80,39 +76,86 @@
     glitch: function () { this.tone(70, 0.18, 'sawtooth', 0.07); this.noise(0.12, 0.07, 3000); }
   };
 
+  var Music = {
+    nodes: [], playing: false,
+    start: function() {
+      if (this.playing || !Sound.on) return;
+      var ac = Sound.ac(); if (!ac) return;
+      this.playing = true;
+      
+      // Ветер
+      var len = ac.sampleRate * 5;
+      var buf = ac.createBuffer(1, len, ac.sampleRate);
+      var d = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * 0.05;
+      var src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+      var f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 400;
+      var g = ac.createGain(); g.gain.value = 0.4;
+      src.connect(f).connect(g).connect(ac.destination);
+      src.start();
+      this.nodes.push(src);
+
+      // Пианино и скрипы
+      var self = this;
+      function playNote() {
+        if (!self.playing) return;
+        var osc = ac.createOscillator(); osc.type = 'triangle';
+        var gain = ac.createGain();
+        var notes = [146.83, 174.61, 220.00, 261.63, 293.66]; // D minor pentatonic
+        osc.frequency.value = notes[Math.floor(Math.random() * notes.length)] / 2;
+        gain.gain.setValueAtTime(0, ac.currentTime);
+        gain.gain.linearRampToValueAtTime(0.15, ac.currentTime + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 4);
+        osc.connect(gain).connect(ac.destination);
+        osc.start(); osc.stop(ac.currentTime + 4.1);
+        setTimeout(playNote, Math.random() * 4000 + 3000);
+      }
+      function playCreak() {
+        if (!self.playing) return;
+        var osc = ac.createOscillator(); osc.type = 'sawtooth';
+        var gain = ac.createGain();
+        var f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 800; f.Q.value = 10;
+        osc.frequency.setValueAtTime(100, ac.currentTime);
+        osc.frequency.linearRampToValueAtTime(150, ac.currentTime + 0.5);
+        gain.gain.setValueAtTime(0, ac.currentTime);
+        gain.gain.linearRampToValueAtTime(0.03, ac.currentTime + 0.1);
+        gain.gain.linearRampToValueAtTime(0, ac.currentTime + 0.6);
+        osc.connect(f).connect(gain).connect(ac.destination);
+        osc.start(); osc.stop(ac.currentTime + 0.7);
+        setTimeout(playCreak, Math.random() * 15000 + 10000);
+      }
+      setTimeout(playNote, 1000);
+      setTimeout(playCreak, 5000);
+    },
+    stop: function() {
+      this.playing = false;
+      this.nodes.forEach(n => { try { n.stop(); } catch(e){} });
+      this.nodes = [];
+    }
+  };
+
   /* ==================== утилиты ==================== */
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
-    });
-  }
-  function norm(s) {
-    return String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[^0-9a-zа-я]/g, '');
-  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+  function norm(s) { return String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[^0-9a-zа-я]/g, ''); }
   function ansEq(a, b) { var x = norm(a), y = norm(b); return x !== '' && x === y; }
-  function resolve(a) { return String(a).replace('{{churchYear}}', Q.churchYear); }
+  function resolve(a) { return String(a); }
   function roman(n) { return ['', 'I', 'II', 'III'][n] || String(n); }
 
   function toast(msg) {
     toastEl.textContent = msg;
     toastEl.classList.add('show');
     clearTimeout(toast._t);
-    toast._t = setTimeout(function () { toastEl.classList.remove('show'); }, 2400);
+    toast._t = setTimeout(() => toastEl.classList.remove('show'), 2400);
   }
 
-  function go(hash) {
-    if (location.hash === '#' + hash) route();
-    else location.hash = hash;
-  }
+  function go(hash) { if (location.hash === '#' + hash) route(); else location.hash = hash; }
 
   function typeInto(node, text, speed, shouldSkip) {
-    return new Promise(function (resolveP) {
-      var i = 0;
-      node.textContent = '';
+    return new Promise(resolveP => {
+      var i = 0; node.textContent = '';
       function tick() {
         if (shouldSkip && shouldSkip()) { node.textContent = text; resolveP(); return; }
-        i++;
-        node.textContent = text.slice(0, i);
+        i++; node.textContent = text.slice(0, i);
         if (i % 7 === 0) Sound.type();
         if (i < text.length) setTimeout(tick, speed || 12);
         else resolveP();
@@ -122,7 +165,8 @@
   }
 
   function formatVerdict(text) {
-    return esc(text).replace(/ВЫЧЕРКНУТ:([^.;\n]+)/g, '<span class="stamp-out">ВЫЧЕРКНУТ:$1</span>');
+    return esc(text).replace(/УЛИКА\.?([^.;\n]+)/g, '<span class="stamp-out">УЛИКА.$1</span>')
+                    .replace(/УЛИКА ВНЕСЕНА\.?([^.;\n]+)/g, '<span class="stamp-out">УЛИКА ВНЕСЕНА.$1</span>');
   }
 
   function nextStage() {
@@ -135,25 +179,41 @@
   function bindSeal(node) {
     if (!node) return;
     var timer = null;
-    function start() {
-      timer = setTimeout(function () {
-        if (confirm('Сбросить дело и начать заново?')) {
-          state.p = def(); Store.save();
-          go('/case'); route();
-        }
-      }, 5000);
-    }
+    function start() { timer = setTimeout(() => { if (confirm('Сбросить дело и начать заново?')) { state.p = def(); Store.save(); go('/case'); route(); } }, 5000); }
     function stop() { clearTimeout(timer); }
     node.addEventListener('pointerdown', start);
-    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (e) {
-      node.addEventListener(e, stop);
-    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(e => node.addEventListener(e, stop));
+  }
+
+  function topbar() {
+    return '<div class="topbar">' +
+      '<span class="seal-mini" id="seal-top">№13</span>' +
+      '<span class="badge">' + Q.headerTitle + '</span>' +
+      '<span style="margin-left:auto">ПАПКА №13</span>' +
+      '<a class="link" href="#/case" style="margin-left:20px">МАТЕРИАЛЫ ДЕЛА</a>' +
+      '<a class="link" href="#" id="logout-btn" style="margin-left:10px">СМЕНИТЬ ДЕТЕКТИВА</a>' +
+    '</div>';
+  }
+
+  function bindTopbar() {
+    bindSeal(app.querySelector('#seal-top'));
+    var logout = app.querySelector('#logout-btn');
+    if (logout) {
+      logout.addEventListener('click', function(e) {
+        e.preventDefault();
+        if (confirm('Сменить детектива?')) {
+          Store.setSession(null);
+          state.code = null; state.name = null; state.p = null;
+          go('/');
+        }
+      });
+    }
   }
 
   /* ==================== роутинг ==================== */
   function route() {
     var hash = location.hash.replace(/^#/, '') || '/';
-
+    
     if (!state.code) return renderGate();
     if (!state.p.started) return renderActivate();
     if (state.p.finished) return renderClosed();
@@ -208,22 +268,25 @@
       state.p = Store.load(p.code);
       Store.setSession({ code: p.code, name: p.name });
       Sound.pop();
+      Music.start();
       go(state.p.started ? '/' : '/activate');
     });
   }
 
-  /* ==================== 2. код печати 1313 ==================== */
+  /* ==================== 2. код печати ==================== */
   function renderActivate() {
     app.innerHTML =
       '<div class="screen center-screen"><div class="paper narrow center">' +
         '<div class="seal" id="seal">№13</div>' +
         '<h1 class="display">ПАПКА №13</h1>' +
-        '<p class="lead">На папке — печать. Введите код с печати.</p>' +
-        '<form id="act-form" class="ans-form">' +
-          '<input id="act-code" class="input big" inputmode="numeric" autocomplete="off" placeholder="код печати">' +
+        '<p class="lead">Папка, которую трижды убирали с полки, и трижды находили там же. Работники архива просят не передавать её в руки лиц, не связанных со следствием. Передали её вам - значит, вы связаны.</p>' +
+        '<p class="lead">Вы держите жуткое дело… Архив открыт. Первая улика ждёт вас в переулке, где иски не заканчиваются со смертью истца.</p>' +
+        '<form id="act-form" class="ans-form" style="margin-top:20px">' +
+          '<input id="act-code" class="input big" autocomplete="off" placeholder="ОТКРЫТЬ ДЕЛО">' +
           '<button class="btn" type="submit">СНЯТЬ ПЕЧАТЬ</button>' +
         '</form>' +
         '<p class="err" id="act-err"></p>' +
+        '<p class="tiny">Подсказка: ответ на вопрос в папке номер 13 (Ответ будет - 6, шесть)</p>' +
         '<p class="tiny">Детектив: ' + esc(state.name) + '</p>' +
       '</div></div>';
 
@@ -233,7 +296,10 @@
       e.preventDefault();
       var input = app.querySelector('#act-code');
       var err = app.querySelector('#act-err');
-      if (norm(input.value) !== norm(Q.activationCode)) {
+      var val = norm(input.value);
+      var isOk = Q.activationCode.some(c => norm(c) === val);
+
+      if (!isOk) {
         Sound.glitch();
         input.classList.remove('glitching'); void input.offsetWidth; input.classList.add('glitching');
         err.textContent = 'Печать не подошла.';
@@ -260,7 +326,7 @@
         '</div>' +
       '</div>';
 
-    bindSeal(app.querySelector('#seal-top'));
+    bindTopbar();
 
     app.querySelector('#start-btn').addEventListener('click', function () {
       Sound.key();
@@ -270,22 +336,13 @@
     });
   }
 
-  function topbar() {
-    return '<div class="topbar">' +
-      '<span class="seal-mini" id="seal-top">№13</span>' +
-      '<span class="badge">ДЕЛО №13</span>' +
-      '<span>детектив: ' + esc(state.name) + '</span>' +
-      '<a class="link" href="#/case">материалы дела</a>' +
-    '</div>';
-  }
-
   function suspectsBlock() {
     var crossed = crossedSet();
     var html = '<div class="suspects-inline" style="margin-top:28px">' +
-      '<p class="kicker">подозреваемые</p><ul style="list-style:none;padding:0;margin:0">';
+      '<p class="kicker">СПИСОК ПОДОЗРЕВАЕМЫХ</p><ul style="list-style:none;padding:0;margin:0">';
     Q.suspects.forEach(function (s) {
       var out = crossed.has(s.id);
-      html += '<li class="' + (out ? 'out' : '') + '" style="display:flex;gap:10px;padding:7px 0;border-bottom:1px dotted var(--line);opacity:' + (out ? '.34' : '1') + '">' +
+      html += '<li class="' + (out ? 'out' : '') + '" style="display:flex;gap:10px;padding:7px 0;border-bottom:1px dotted var(--line);opacity:' + (out ? '.54' : '1') + '">' +
         '<span class="dot" style="width:8px;height:8px;border-radius:50%;background:' + (out ? 'var(--red)' : 'var(--accent)') + ';margin-top:8px;flex:none"></span>' +
         '<div><b style="font-family:var(--mono);font-size:12px;letter-spacing:.06em;font-weight:400;' + (out ? 'text-decoration:line-through;text-decoration-color:var(--red);text-decoration-thickness:2px' : '') + '">' + esc(s.name) + '</b>' +
         '<small style="display:block;font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--ink-dim)">' + esc(s.day) + '</small></div></li>';
@@ -299,24 +356,22 @@
       var s = Q.stages.filter(function (x) { return x.id === id; })[0];
       if (s && s.crossedOut) s.crossedOut.forEach(function (c) { set[c] = true; });
     });
-    return {
-      has: function (id) { return !!set[id]; }
-    };
+    return { has: function (id) { return !!set[id]; } };
   }
 
   /* ==================== 4. этап ==================== */
   function renderStage(n) {
-    var stage = Q.stages.filter(function (s) { return s.id === n; })[0];
+    var stage = Q.stages.filter(s => s.id === n)[0];
     if (!stage) { go('/'); return; }
 
-    var solved = state.p.done.indexOf(stage.id) !== -1;
-    var crossed = crossedSet();
+    var isDone = state.p.done.indexOf(stage.id) !== -1;
+    var isNextStep = state.p.stageStep && state.p.stageStep[stage.id] === 'next';
 
     var sideHtml = '<ul>';
     Q.suspects.forEach(function (s) {
-      var out = crossed.has(s.id);
+      var out = crossedSet().has(s.id);
       sideHtml += '<li class="' + (out ? 'out' : '') + '">' +
-        '<span class="dot"></span><div><b>' + esc(s.name) + '</b><small>' + esc(s.day) + '</small></div></li>';
+        '<span class="dot"></span><div><b>' + esc(s.name) + '</b><small>' + (out ? '✕ УЛИКА ПОЛУЧЕНА' : 'проверка не завершена') + '</small></div></li>';
     });
     sideHtml += '</ul>';
 
@@ -324,29 +379,34 @@
       '<div class="screen">' + topbar() +
         '<div class="stage-grid">' +
           '<main class="paper">' +
-            '<p class="kicker">Точка ' + stage.id + ' из ' + Q.stages.length + ' · ' + esc(stage.address) + '</p>' +
+            '<p class="kicker">ТОЧКА ' + stage.id + ' ИЗ ' + Q.stages.length + ' · ' + esc(stage.address) + '</p>' +
             '<h2 class="display">' + esc(stage.title) + '</h2>' +
             '<figure class="figure"><img src="' + stage.image + '" alt="' + esc(stage.title) + '">' +
               '<figcaption>' + esc(stage.caption || '') + '</figcaption></figure>' +
             '<div id="stage-body"></div>' +
           '</main>' +
-          '<aside class="paper suspects"><p class="kicker">подозреваемые</p>' + sideHtml + '</aside>' +
+          '<aside class="paper suspects"><p class="kicker">СПИСОК ПОДОЗРЕВАЕМЫХ</p>' + sideHtml + '</aside>' +
         '</div>' +
       '</div>';
 
-    bindSeal(app.querySelector('#seal-top'));
+    bindTopbar();
 
     var body = app.querySelector('#stage-body');
-    if (solved) renderSolved(body, stage);
-    else renderQuestion(body, stage);
+    if (isDone) {
+      body.innerHTML = '<div class="verdict"><span class="typed">' + formatVerdict(stage.caseText) + '</span></div>' +
+                       '<div style="margin-top:20px"><button class="btn" onclick="location.hash=\'' + (nextStage() ? '#/stage/' + nextStage() : '#/finale') + '\'">ДАЛЬШЕ</button></div>';
+    } else if (isNextStep) {
+      renderNextQuestion(body, stage);
+    } else {
+      renderMainQuestion(body, stage);
+    }
   }
 
-  function renderQuestion(box, stage) {
+  function renderMainQuestion(box, stage) {
     box.innerHTML =
       '<div class="question">' + stage.question + '</div>' +
       '<form id="ans-form" class="ans-form">' +
-        '<input id="ans" class="input" autocomplete="off" placeholder="' +
-          (stage.type === 'word' ? 'слово' : 'код') + '">' +
+        '<input id="ans" class="input" autocomplete="off" placeholder="код или слово">' +
         '<button class="btn" type="submit">ВНЕСТИ В ДЕЛО</button>' +
       '</form>' +
       '<div class="hints" id="hints"></div>';
@@ -356,17 +416,16 @@
     box.querySelector('#ans-form').addEventListener('submit', function (e) {
       e.preventDefault();
       var input = box.querySelector('#ans');
-      var ok = stage.answers.some(function (a) { return ansEq(input.value, resolve(a)); }) ||
-               (stage.alsoAccept || []).some(function (a) { return ansEq(input.value, a); });
-
+      var ok = stage.answers.some(a => ansEq(input.value, resolve(a)));
       if (!ok) {
         Sound.glitch();
         input.classList.remove('glitching'); void input.offsetWidth; input.classList.add('glitching');
-        toast('Запись не найдена в архиве');
+        toast('ЗАПИСЬ НЕ НАЙДЕНА В АРХИВЕ. Проверьте написание.');
         return;
       }
       Sound.stamp();
-      if (state.p.done.indexOf(stage.id) === -1) state.p.done.push(stage.id);
+      state.p.stageStep = state.p.stageStep || {};
+      state.p.stageStep[stage.id] = 'next';
       Store.save();
       renderStage(stage.id);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -377,22 +436,16 @@
     var box = app.querySelector('#hints');
     if (!box) return;
     var used = state.p.hints[stage.id] || 0;
-
-    var html = '<p class="kicker">подсказки следствия</p><div class="hint-btns">';
-    [1, 2, 3].forEach(function (i) {
-      html += '<button class="hint-btn" data-i="' + i + '"' + (i <= used ? ' disabled' : '') + '>' + roman(i) + '</button>';
-    });
+    var html = '<p class="kicker">ПОДСКАЗКИ СЛЕДСТВИЯ</p><div class="hint-btns">';
+    [1, 2, 3].forEach(i => { html += '<button class="hint-btn" data-i="' + i + '"' + (i <= used ? ' disabled' : '') + '>' + roman(i) + '</button>'; });
     html += '</div><div class="hint-list">';
-    stage.hints.slice(0, used).forEach(function (t, i) {
-      html += '<p class="hint"><b>' + roman(i + 1) + '.</b> ' + esc(t) + '</p>';
-    });
+    stage.hints.slice(0, used).forEach((t, i) => { html += '<p class="hint"><b>' + roman(i + 1) + '.</b> ' + esc(t) + '</p>'; });
     html += '</div>';
     box.innerHTML = html;
 
-    box.querySelectorAll('.hint-btn').forEach(function (b) {
+    box.querySelectorAll('.hint-btn').forEach(b => {
       b.addEventListener('click', function () {
-        var i = parseInt(b.dataset.i, 10);
-        state.p.hints[stage.id] = Math.max(state.p.hints[stage.id] || 0, i);
+        state.p.hints[stage.id] = Math.max(state.p.hints[stage.id] || 0, parseInt(b.dataset.i, 10));
         Store.save();
         Sound.key();
         renderHints(stage);
@@ -400,34 +453,48 @@
     });
   }
 
-  function renderSolved(box, stage) {
-    skipAll = false;
+  function renderNextQuestion(box, stage) {
     box.innerHTML =
-      '<div class="verdict" id="verdict"><span class="typed"></span></div>' +
-      '<div class="cipher hidden" id="cipher-block">' +
-        '<p class="kicker">шифр к следующей точке</p>' +
-        '<p class="cipher-text">' + esc(stage.cipher.text) + '</p>' +
-        '<p class="tiny">' + esc(stage.cipher.hint) + '</p>' +
-        '<button class="btn" id="next-btn">ДАЛЬШЕ</button>' +
-      '</div>' +
-      '<button class="btn ghost" id="skip-btn">пропустить печать</button>';
+      '<div class="verdict"><span class="typed">' + formatVerdict(stage.caseText) + '</span></div>' +
+      (stage.cipher ? '<div class="cipher" id="cipher-block" style="margin-top:20px">' +
+        '<p class="kicker">ШИФР К СЛЕДУЮЩЕЙ ТОЧКЕ</p>' +
+        '<p class="cipher-text">' + esc(stage.cipher) + '</p>' +
+      '</div>' : '') +
+      '<div class="question" style="margin-top:20px">' + (stage.nextQuestion || 'Введите ответ, чтобы продолжить.') + '</div>' +
+      '<form id="next-form" class="ans-form">' +
+        '<input id="next-ans" class="input" autocomplete="off" placeholder="ответ">' +
+        '<button class="btn" type="submit">СЛЕДУЮЩИЙ ПУНКТ</button>' +
+      '</form>' +
+      '<button class="btn ghost" id="show-cipher" style="margin-top:10px">ПОКАЗАТЬ ШИФР ЗАНОВО</button>';
 
-    var typed = box.querySelector('.typed');
-    var skipBtn = box.querySelector('#skip-btn');
+    box.querySelector('#show-cipher').addEventListener('click', function() {
+      var block = box.querySelector('#cipher-block');
+      if (block) {
+        block.scrollIntoView({ behavior: 'smooth' });
+        var txt = block.querySelector('.cipher-text');
+        if (txt) {
+          txt.style.transition = 'color 0.3s';
+          txt.style.color = '#fff';
+          setTimeout(() => txt.style.color = 'var(--accent)', 1000);
+        }
+      }
+    });
 
-    skipBtn.addEventListener('click', function () { skipAll = true; });
-    box.querySelector('#verdict').addEventListener('click', function () { skipAll = true; });
-
-    typeInto(typed, stage.caseText, 12, function () { return skipAll; }).then(function () {
-      typed.innerHTML = formatVerdict(stage.caseText);
-      if (skipBtn.parentNode) skipBtn.parentNode.removeChild(skipBtn);
-      var cb = box.querySelector('#cipher-block');
-      cb.classList.remove('hidden');
-      cb.querySelector('#next-btn').addEventListener('click', function () {
-        Sound.key();
-        var nx = nextStage();
-        go(nx ? '/stage/' + nx : '/finale');
-      });
+    box.querySelector('#next-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var input = box.querySelector('#next-ans');
+      var ok = stage.nextAnswers.some(a => ansEq(input.value, resolve(a)));
+      if (!ok) {
+        Sound.glitch();
+        input.classList.remove('glitching'); void input.offsetWidth; input.classList.add('glitching');
+        toast('ЗАПИСЬ НЕ НАЙДЕНА В АРХИВЕ. Проверьте написание.');
+        return;
+      }
+      Sound.stamp();
+      if (state.p.done.indexOf(stage.id) === -1) state.p.done.push(stage.id);
+      Store.save();
+      var nx = nextStage();
+      go(nx ? '/stage/' + nx : '/finale');
     });
   }
 
@@ -448,14 +515,13 @@
         '</div>' +
       '</div>';
 
-    bindSeal(app.querySelector('#seal-top'));
+    bindTopbar();
 
     app.querySelector('#fin-form').addEventListener('submit', function (e) {
       e.preventDefault();
       var input = app.querySelector('#fin');
       var err = app.querySelector('#fin-err');
-      var ok = Q.finale.answers.some(function (a) { return ansEq(input.value, a); });
-      if (!ok) {
+      if (!Q.finale.answers.some(a => ansEq(input.value, a))) {
         Sound.glitch();
         input.classList.remove('glitching'); void input.offsetWidth; input.classList.add('glitching');
         err.textContent = 'Имя не совпало.';
@@ -477,16 +543,27 @@
     app.querySelector('#skip-ending').addEventListener('click', function () { skipAll = true; });
     node.addEventListener('click', function () { skipAll = true; });
 
-    typeInto(node, Q.finale.text, 10, function () { return skipAll; }).then(function () {
-      setTimeout(function () {
-        app.innerHTML = '<div class="screen ending-screen"></div>';
-        setTimeout(function () {
-          Sound.stamp();
-          app.innerHTML = '<div class="screen ending-screen"><p class="closed">ДЕЛО №13 ЗАКРЫТО</p></div>';
-          state.p.finished = true; Store.save();
-          setTimeout(function () { go('/closed'); }, 2600);
-        }, 3000);
-      }, 1400);
+    typeInto(node, Q.finale.text, 20, function () { return skipAll; }).then(function () {
+      var skipBtn = app.querySelector('#skip-ending');
+      if (skipBtn) skipBtn.remove();
+
+      var closed = document.createElement('div');
+      closed.className = 'closed';
+      closed.innerHTML = 'ДЕЛО №13 ЗАКРЫТО';
+      closed.style.marginTop = '40px';
+      app.querySelector('.ending-screen').appendChild(closed);
+      
+      Sound.stamp();
+      state.p.finished = true; Store.save();
+      
+      var restart = document.createElement('button');
+      restart.className = 'btn ghost';
+      restart.style.marginTop = '40px';
+      restart.textContent = 'НАЧАТЬ ЗАНОВО';
+      restart.onclick = function() {
+        state.p = def(); Store.save(); go('/case'); route();
+      };
+      app.querySelector('.ending-screen').appendChild(restart);
     });
   }
 
@@ -507,7 +584,6 @@
       '</div></div>';
 
     bindSeal(app.querySelector('#seal'));
-
     app.querySelector('#reopen').addEventListener('click', function () {
       if (!confirm('Сбросить и пройти заново?')) return;
       state.p = def(); Store.save();
@@ -518,31 +594,22 @@
   /* ==================== запуск ==================== */
   function init() {
     var s = Store.session();
-    if (s && s.code) {
-      state.code = s.code;
-      state.name = s.name;
-      state.p = Store.load(s.code);
-    }
+    if (s && s.code) { state.code = s.code; state.name = s.name; state.p = Store.load(s.code); }
 
     var st = document.getElementById('sound-toggle');
-    function paintSound() {
-      st.textContent = Sound.on ? '◍' : '◌';
-      st.classList.toggle('off', !Sound.on);
-    }
+    function paintSound() { st.textContent = Sound.on ? '◍' : '◌'; st.classList.toggle('off', !Sound.on); }
     paintSound();
     st.addEventListener('click', function () {
       Sound.on = !Sound.on;
       paintSound();
-      if (Sound.on) Sound.pop();
+      if (Sound.on) { Sound.pop(); Music.start(); } else { Music.stop(); }
     });
 
     window.addEventListener('hashchange', route);
     route();
 
     if ('serviceWorker' in navigator) {
-      window.addEventListener('load', function () {
-        navigator.serviceWorker.register('sw.js').catch(function () {});
-      });
+      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
     }
   }
 

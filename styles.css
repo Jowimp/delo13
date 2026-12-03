@@ -88,8 +88,10 @@ h2.display{font-size:clamp(24px,5.5vw,34px)}
   border-bottom:1px solid var(--line);padding-bottom:12px;flex-wrap:wrap;
 }
 .topbar .badge{color:var(--accent)}
-.topbar .link{color:var(--ink-dim);text-decoration:none;border-bottom:1px dotted var(--line)}
+.topbar .link{color:var(--ink-dim);text-decoration:none;border-bottom:1px dotted var(--line); transition: color 0.2s;}
 .topbar .link:hover{color:var(--accent);border-bottom-color:var(--accent)}
+.topbar .logout-btn{color: #d98a6a;}
+.topbar .logout-btn:hover{color: #ff9b71;}
 
 /* ---------- сетка этапа ---------- */
 .stage-grid{width:100%;max-width:1140px;display:grid;grid-template-columns:1fr 280px;gap:22px;align-items:start}
@@ -113,7 +115,7 @@ h2.display{font-size:clamp(24px,5.5vw,34px)}
 }
 
 /* ---------- вердикт ---------- */
-.verdict{font-size:1.04em;min-height:4em;cursor:pointer}
+.verdict{font-size:1.04em;min-height:4em;}
 .verdict .typed{white-space:pre-wrap}
 .stamp-out{
   display:inline-block;border:2px solid var(--red);color:#d98a6a;
@@ -132,10 +134,10 @@ h2.display{font-size:clamp(24px,5.5vw,34px)}
 
 /* ---------- подсказки ---------- */
 .hints{margin-top:24px;border-top:1px solid var(--line);padding-top:16px}
-.hint-btns{display:flex;gap:8px;margin-bottom:12px}
+.hint-btns{display:flex;gap:8px;margin-bottom:12px; flex-wrap: wrap;}
 .hint-btn{
-  width:38px;height:38px;background:transparent;border:1px solid var(--line);
-  color:var(--ink-dim);font-family:var(--mono);font-size:13px;cursor:pointer;border-radius:2px;
+  background:transparent;border:1px solid var(--line);
+  color:var(--ink-dim);font-family:var(--mono);font-size:11px;cursor:pointer;border-radius:2px; padding: 8px 12px; letter-spacing: 0.1em;
 }
 .hint-btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
 .hint-btn:disabled{opacity:.3;cursor:default}
@@ -162,7 +164,7 @@ h2.display{font-size:clamp(24px,5.5vw,34px)}
 .ending-screen{justify-content:center;background:#000;padding-bottom:60px}
 .ending{
   white-space:pre-wrap;font-family:var(--body);font-size:clamp(16px,3.6vw,21px);
-  max-width:760px;line-height:1.6;color:#d9c9a8;margin:0 0 20px;cursor:pointer;
+  max-width:760px;line-height:1.6;color:#d9c9a8;margin:0 0 20px;
 }
 .ending::after {
   content: '▋';

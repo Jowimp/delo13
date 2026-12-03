@@ -262,7 +262,7 @@
       if (!p) {
         Sound.glitch();
         input.classList.remove('glitching'); void input.offsetWidth; input.classList.add('glitching');
-        err.textContent = 'Значок не найден в списке допущенных.';
+        err.textContent = 'ЗАПИСЬ НЕ НАЙДЕНА В АРХИВЕ. Проверьте написание.';
         return;
       }
       state.code = p.code; state.name = p.name;
@@ -279,17 +279,17 @@
     app.innerHTML =
       '<div class="screen center-screen"><div class="paper narrow center">' +
         '<div class="seal" id="seal">№13</div>' +
-        '<h1 class="display">ПАПКА №13</h1>' +
-        '<p class="lead">Папка, которую трижды убирали с полки, и трижды находили там же. Работники архива просят не передавать её в руки лиц, не связанных со следствием. Передали её вам - значит, вы связаны.</p>' +
-        '<p class="lead">Вы держите жуткое дело… Архив открыт. Первая улика ждёт вас в переулке, где иски не заканчиваются со смертью истца.</p>' +
-        '<form id="act-form" class="ans-form" style="margin-top:20px">' +
+        '<p class="doc-mark" style="border:none; padding:0; margin-bottom:20px;">АРХИВ СЫСКНЫХ ДЕЛ. ЭЛЕКТРОННАЯ ВЕРСИЯ. ПАПКА №13</p>' +
+        '<p class="lead" style="text-align:left;">Папка, которую трижды убирали с полки, и трижды находили там же. Работники архива просят не передавать её в руки лиц, не связанных со следствием. Передали её вам - значит, вы связаны.</p>' +
+        '<p class="lead" style="text-align:left; margin-bottom: 25px;">Вы держите жуткое дело…Архив открыт. Первая улика ждёт вас в переулке, где иски не заканчиваются со смертью истца.</p>' +
+        '<form id="act-form" class="ans-form">' +
           '<input id="act-code" class="input big" autocomplete="off" placeholder="ОТКРЫТЬ ДЕЛО">' +
           '<button class="btn" type="submit">СНЯТЬ ПЕЧАТЬ</button>' +
         '</form>' +
         '<p class="err" id="act-err"></p>' +
-        '<p class="tiny">Подсказка: ответ на вопрос в папке номер 13</p>' +
+        '<p class="tiny" style="margin-top:20px;">Подсказка - ответ на вопрос в папке номер 13</p>' +
         '<p class="tiny">(Ответ будет - 6, шесть)</p>' +
-        '<p class="tiny" style="margin-top:15px;">Детектив: ' + esc(state.name) + '</p>' +
+        '<p class="tiny" style="margin-top:25px; opacity:0.6;">Детектив: ' + esc(state.name) + '</p>' +
       '</div></div>';
 
     bindSeal(app.querySelector('#seal'));
@@ -513,16 +513,24 @@
           '<p class="kicker">' + esc(Q.finale.address) + '</p>' +
           '<figure class="figure"><img src="' + Q.finale.image + '" alt="Верхняя Набережная"></figure>' +
           '<h2 class="display">СКАЖИ ИМЯ</h2>' +
-          '<p class="tiny">' + esc(Q.finale.hint) + '</p>' +
+          '<p class="tiny">имя, что стоит на доме, где всё началось.</p>' +
           '<form id="fin-form" class="ans-form">' +
             '<input id="fin" class="input big" autocomplete="off" placeholder="имя">' +
             '<button class="btn" type="submit">СКАЗАТЬ</button>' +
           '</form>' +
           '<p class="err" id="fin-err"></p>' +
+          '<button class="btn ghost" id="show-fin-hint" style="margin-top:15px">Показать подсказку</button>' +
+          '<p class="tiny" id="fin-hint-text" style="display:none; margin-top:10px;">' + esc(Q.finale.hint) + '</p>' +
         '</div>' +
       '</div>';
 
     bindTopbar();
+
+    app.querySelector('#show-fin-hint').addEventListener('click', function() {
+      this.style.display = 'none';
+      app.querySelector('#fin-hint-text').style.display = 'block';
+      Sound.key();
+    });
 
     app.querySelector('#fin-form').addEventListener('submit', function (e) {
       e.preventDefault();
@@ -549,7 +557,6 @@
     var node = app.querySelector('#ending');
     var skipBtn = app.querySelector('#skip-ending');
     
-    // Показываем кнопку пропуска только через 5 секунд после начала
     setTimeout(() => { if(skipBtn) skipBtn.style.display = 'inline-block'; }, 5000);
 
     skipBtn.addEventListener('click', function () { 
@@ -557,7 +564,6 @@
       this.remove(); 
     });
 
-    // Печатаем медленно (60 мс на символ)
     typeInto(node, Q.finale.text, 60, function () { return skipAll; }).then(function () {
       var skipBtn = app.querySelector('#skip-ending');
       if (skipBtn) skipBtn.remove();

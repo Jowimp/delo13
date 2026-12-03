@@ -1,4 +1,4 @@
-const VERSION = 'delo13-v3'; // Обновили версию для сброса старого кэша
+const VERSION = 'delo13-v4'; // Обновили версию для сброса старого кэша
 const ASSETS = [
   './', './index.html', './styles.css', './app.js', './config.js',
   './manifest.webmanifest',
